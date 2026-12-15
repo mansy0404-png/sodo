@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc && vite build",
+    "build:android": "tsc && VITE_BASE=/ vite build --outDir dist-android --emptyOutDir && cap sync android",
+    "android": "pnpm build:android && cd android && ./gradlew assembleDebug",
     "preview": "vite preview --host 0.0.0.0",
     "demo": "node scripts/generate-demo.mjs",
     "icons": "node scripts/generate-icons.mjs",
@@ -15,10 +17,15 @@
     "deploy": "VITE_BASE=/sodo/ pnpm build && node scripts/deploy-pages.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@fontsource/silkscreen": "^5.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "workbox-window": "^7.4.1"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
   }
 }

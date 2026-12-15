@@ -10,6 +10,8 @@ export interface AudioSignals {
   duration: number;
 }
 
+import { isAndroidApp, SodoAudio } from "./android-audio";
+
 export type SourceMode = "element" | "device";
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -60,6 +62,17 @@ export class AudioEngine {
   private deviceQuietFor = 0;
   private deviceQuietNotified = false;
 
+  // Android playback capture arrives as PCM chunks over the native bridge.
+  // They feed a silent ScriptProcessor so the normal AnalyserNode path does
+  // all of the shaping, exactly like the demo and file sources.
+  private nativeProcessor: ScriptProcessorNode | null = null;
+  private nativeRing = new Float32Array(48000);
+  private nativeWrite = 0;
+  private nativeRead = 0;
+  private nativeCount = 0;
+  private nativeListenersBound = false;
+  private lastNativeChunkAt = 0;
+
   private title = "";
   private hasTrack = false;
   private objectUrl: string | null = null;
@@ -93,6 +106,7 @@ export class AudioEngine {
       if (this.audio.error) this.reportError("That song could not be played.");
     });
     this.audio.loop = this.loop;
+    if (isAndroidApp) void this.bindNativeCapture();
   }
 
   private reportError(message: string) {
@@ -113,7 +127,7 @@ export class AudioEngine {
       this.reportError("This browser has no audio engine.");
       return false;
     }
-    const ctx = new Ctx();
+    const ctx = isAndroidApp ? new Ctx({ sampleRate: 48000 }) : new Ctx();
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = 0.78;
@@ -170,7 +184,18 @@ export class AudioEngine {
   }
 
   get deviceSupported() {
-    return typeof navigator.mediaDevices?.getDisplayMedia === "function";
+    return (
+      isAndroidApp ||
+      typeof navigator.mediaDevices?.getDisplayMedia === "function"
+    );
+  }
+
+  get deviceKind(): "android" | "display" | null {
+    if (isAndroidApp) return "android";
+    if (typeof navigator.mediaDevices?.getDisplayMedia === "function") {
+      return "display";
+    }
+    return null;
   }
 
   get isPlaying() {
@@ -255,6 +280,7 @@ export class AudioEngine {
    * alive but disabled; only the audio graph is used.
    */
   async startDevice(): Promise<boolean> {
+    if (isAndroidApp) return this.startAndroid();
     if (this.startingDevice) return false;
     if (!this.deviceSupported) {
       this.reportError(
@@ -309,6 +335,7 @@ export class AudioEngine {
       this.deviceActive = true;
       this.deviceQuietFor = 0;
       this.deviceQuietNotified = false;
+      this.lastNativeChunkAt = performance.now();
       // Never send the captured sound back to the speakers.
       if (this.master) this.master.gain.value = 0;
       this.resetSignals();
@@ -338,7 +365,150 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * Android has no getDisplayMedia, so the native plugin captures playback
+   * with AudioPlaybackCapture and sends 48 kHz PCM here. The chunks run through
+   * a silent ScriptProcessor into the same analyser the other sources use.
+   */
+  private async bindNativeCapture() {
+    if (this.nativeListenersBound) return;
+    this.nativeListenersBound = true;
+    await SodoAudio.addListener("audio", (chunk) => {
+      if (this.deviceActive && this.nativeProcessor) {
+        this.queueNativeChunk(chunk.pcm);
+      }
+    });
+    await SodoAudio.addListener("stopped", (info) => {
+      if (!this.deviceActive) return;
+      this.stopDevice(false);
+      this.markState();
+      this.reportError(
+        info?.reason || "Device sound stopped. Tap play to listen again.",
+      );
+    });
+  }
+
+  private async startAndroid(): Promise<boolean> {
+    if (this.startingDevice) return false;
+    if (!this.prepareGraph()) return false;
+    if (this.ctx && this.ctx.state === "suspended") {
+      void this.ctx.resume();
+    }
+    this.startingDevice = true;
+    try {
+      const result = await SodoAudio.start();
+      if (!result.started) {
+        this.reportError(
+          "Android did not share any sound. Try again and choose “Start now”.",
+        );
+        return false;
+      }
+      this.detachNativeProcessor();
+      this.mode = "device";
+      this.audio.pause();
+      this.title = "device sound";
+      this.hasTrack = true;
+      this.deviceActive = true;
+      this.deviceQuietFor = 0;
+      this.deviceQuietNotified = false;
+      this.lastNativeChunkAt = performance.now();
+      if (this.master) this.master.gain.value = 0;
+      this.resetSignals();
+      this.attachNativeProcessor();
+      await this.resumeContext();
+      this.markState();
+      return true;
+    } catch (error) {
+      await SodoAudio.stop().catch(() => {});
+      if (this.deviceActive) {
+        this.stopDevice(false);
+        this.markState();
+      }
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Android did not allow the pond to hear this device.";
+      this.reportError(message);
+      return false;
+    } finally {
+      this.startingDevice = false;
+    }
+  }
+
+  private attachNativeProcessor() {
+    const ctx = this.ctx;
+    const analyser = this.analyser;
+    if (!ctx || !analyser) return;
+    const processor = ctx.createScriptProcessor(2048, 1, 1);
+    processor.onaudioprocess = (event) => {
+      this.pullNativeSamples(event.outputBuffer.getChannelData(0));
+    };
+    processor.connect(analyser);
+    this.nativeProcessor = processor;
+  }
+
+  private detachNativeProcessor() {
+    if (this.nativeProcessor) {
+      this.nativeProcessor.onaudioprocess = null;
+      try {
+        this.nativeProcessor.disconnect();
+      } catch {
+        /* already gone */
+      }
+      this.nativeProcessor = null;
+    }
+    this.nativeWrite = 0;
+    this.nativeRead = 0;
+    this.nativeCount = 0;
+  }
+
+  private queueNativeChunk(pcm: string) {
+    this.lastNativeChunkAt = performance.now();
+    let binary: string;
+    try {
+      binary = atob(pcm);
+    } catch {
+      return;
+    }
+    const ring = this.nativeRing;
+    for (let i = 0; i + 1 < binary.length; i += 2) {
+      const lo = binary.charCodeAt(i);
+      const hi = binary.charCodeAt(i + 1);
+      let sample = (hi << 8) | lo;
+      if (sample >= 0x8000) sample -= 0x10000;
+      ring[this.nativeWrite] = sample / 32768;
+      this.nativeWrite = (this.nativeWrite + 1) % ring.length;
+      if (this.nativeCount === ring.length) {
+        this.nativeRead = (this.nativeRead + 1) % ring.length;
+      } else {
+        this.nativeCount += 1;
+      }
+    }
+  }
+
+  private pullNativeSamples(out: Float32Array) {
+    const ring = this.nativeRing;
+    if (this.nativeCount < out.length) {
+      // A missed chunk becomes a moment of quiet; the analyser smoothing
+      // carries the shape through it.
+      out.fill(0);
+      this.nativeCount = 0;
+      this.nativeRead = this.nativeWrite;
+      return;
+    }
+    for (let i = 0; i < out.length; i++) {
+      out[i] = ring[this.nativeRead];
+      this.nativeRead = (this.nativeRead + 1) % ring.length;
+      this.nativeCount -= 1;
+    }
+  }
+
   stopDevice(notify = true) {
+    const was = this.deviceActive;
+    this.detachNativeProcessor();
+    if (isAndroidApp && was) {
+      void SodoAudio.stop().catch(() => {});
+    }
     if (this.deviceStream) {
       this.deviceStream.getTracks().forEach((track) => track.stop());
       this.deviceStream = null;
@@ -351,7 +521,6 @@ export class AudioEngine {
       }
       this.deviceSource = null;
     }
-    const was = this.deviceActive;
     this.deviceActive = false;
     this.deviceQuietFor = 0;
     this.deviceQuietNotified = false;
@@ -484,7 +653,9 @@ export class AudioEngine {
     s.onset = this.onsetEnv;
 
     if (this.deviceActive) {
-      if (s.level > 0.018) {
+      const nativeStalled =
+        isAndroidApp && performance.now() - this.lastNativeChunkAt > 2000;
+      if (s.level > 0.018 && !nativeStalled) {
         this.deviceQuietFor = 0;
         this.deviceQuietNotified = false;
       } else {
@@ -492,7 +663,9 @@ export class AudioEngine {
         if (this.deviceQuietFor > 5.5 && !this.deviceQuietNotified) {
           this.deviceQuietNotified = true;
           this.reportError(
-            "Still silent. Keep the video playing, and tick “Share tab audio” in the share picker.",
+            isAndroidApp
+              ? "Still silent. Keep the video playing, and check that the app allows audio capture."
+              : "Still silent. Keep the video playing, and tick “Share tab audio” in the share picker.",
           );
         }
       }
@@ -502,5 +675,12 @@ export class AudioEngine {
   /** Create the audio graph without playing, so the first tap is instant. */
   warm() {
     if (!this.ctx) void this.ensureAudio();
+  }
+
+  /** Resume after the tab or app has been in the background. */
+  wake() {
+    if (this.ctx && this.ctx.state === "suspended") {
+      void this.ctx.resume();
+    }
   }
 }

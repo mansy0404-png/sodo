@@ -127,29 +127,42 @@ export class Ui {
     });
 
     if (!this.audio.deviceSupported) {
-      this.deviceHint.textContent = "desktop browsers only for now";
+      this.deviceHint.textContent = "use the Android app for app sound";
       this.deviceBtn.classList.add("unsupported");
       this.deviceNote.hidden = true;
+      this.lastDeviceHint = this.deviceHint.textContent;
+    } else if (this.audio.deviceKind === "android") {
+      this.deviceHint.textContent = "listen to YouTube, Spotify and more";
+      this.deviceNote.textContent =
+        "Android asks for microphone access and screen casting because those permissions unlock app audio. sodo never uses the microphone, records sound or shows your screen. Start a video or player, tap this button, then allow both prompts. Some apps block audio capture; if the pond stays silent, try another player or play a song inside sodo.";
       this.lastDeviceHint = this.deviceHint.textContent;
     }
 
     this.deviceBtn.addEventListener("click", () => {
       if (!this.audio.deviceSupported) {
         this.toast(
-          "This browser can't listen to other apps. Try a desktop browser, or use a song inside sodo.",
+          "This browser can't hear other apps. On Android, install the sodo app from GitHub Releases.",
         );
         return;
       }
       if (this.audio.isLiveDevice) {
         this.musicDialog.close();
-        this.toast("pick another tab · tick “share tab audio”");
+        this.toast(
+          this.audio.deviceKind === "android"
+            ? "allow mic + capture · then start a video"
+            : "pick another tab · tick “share tab audio”",
+        );
         void this.audio.startDevice().then((ok) => {
           if (ok) this.toast("now listening to this device");
         });
         return;
       }
       this.musicDialog.close();
-      this.toast("pick the video tab · tick “share tab audio”");
+      this.toast(
+        this.audio.deviceKind === "android"
+          ? "allow mic + capture · then start a video"
+          : "pick the video tab · tick “share tab audio”",
+      );
       void this.audio.startDevice().then((ok) => {
         if (ok) this.toast("now listening to this device");
       });
@@ -249,7 +262,15 @@ export class Ui {
 
     let deviceHint: string;
     if (!this.audio.deviceSupported) {
-      deviceHint = "desktop browsers only for now";
+      deviceHint = "use the Android app for app sound";
+    } else if (this.audio.deviceKind === "android") {
+      deviceHint = live
+        ? waiting
+          ? "no sound yet · is something playing?"
+          : "hearing this device now"
+        : deviceMode
+          ? "tap play to listen to other apps"
+          : "listen to YouTube, Spotify and more";
     } else if (live) {
       deviceHint = waiting
         ? "no sound yet · tick “share tab audio”"

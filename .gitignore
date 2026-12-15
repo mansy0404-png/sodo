@@ -1,4 +1,8 @@
 node_modules
+dist-android
 .DS_Store
 *.local
 .opencode
+*.jks
+*.keystore
+android/keystore/

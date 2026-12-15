@@ -3,6 +3,7 @@ import "@fontsource/silkscreen/700.css";
 import "./style.css";
 
 import { AudioEngine } from "./audio";
+import { isAndroidApp } from "./android-audio";
 import { createEnvironment, type Environment } from "./environment";
 import { PondSim } from "./fish";
 import { fitCanvas, renderPond } from "./render";
@@ -119,6 +120,7 @@ document.addEventListener("visibilitychange", () => {
     stop();
   } else {
     last = performance.now();
+    audio.wake();
     start();
   }
 });
@@ -168,5 +170,6 @@ window.setTimeout(() => {
 audio.onError = (message) => ui.toast(message);
 audio.onStateChange = () => ui.sync();
 
-// Keep the installed app fresh without interrupting the pond.
-registerSW({ immediate: true });
+// Keep the installed web app fresh without interrupting the pond. The Android
+// build loads bundled assets, so a service worker would only risk stale files.
+if (!isAndroidApp) registerSW({ immediate: true });

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">sodo</string>
+    <string name="title_activity_main">sodo</string>
+    <string name="package_name">com.mansy0404.sodo</string>
+    <string name="custom_url_scheme">com.mansy0404.sodo</string>
+</resources>
