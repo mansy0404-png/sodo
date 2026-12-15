@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>sodo — seven fish, one pond</title>
+    <meta
+      name="description"
+      content="A tiny pixel koi pond of seven glowing fish that swim to the sound of your music."
+    />
+    <meta name="theme-color" content="#04161c" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="sodo" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="stage" id="stage">
+        <canvas
+          id="pond"
+          role="img"
+          aria-label="Sodo, a pixel pond with seven glowing koi swimming"
+        ></canvas>
+      </div>
+
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-line">
+            <span class="brand-name">sodo</span>
+            <span class="brand-dots" aria-hidden="true">
+              <i style="--fish: #ff7a3c"></i>
+              <i style="--fish: #f1f3e8"></i>
+              <i style="--fish: #ffd15c"></i>
+              <i style="--fish: #2ed8c3"></i>
+              <i style="--fish: #c07bff"></i>
+              <i style="--fish: #ffcf3f"></i>
+              <i style="--fish: #85d8ff"></i>
+            </span>
+          </div>
+          <div class="now" id="now-line" aria-live="polite">
+            <span class="now-dot" aria-hidden="true"></span>
+            <span id="now-text">a quiet pond</span>
+            <span class="eq" id="eq" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button
+            id="shape-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Change fish formation"
+            title="Change formation"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="currentColor"
+                d="M6 1h4v2H6zM3 4h2v2H3zM11 4h2v2h-2zM1 6h2v4H1zM13 6h2v4h-2zM3 10h2v2H3zM11 10h2v2h-2zM6 13h4v2H6z"
+              />
+            </svg>
+          </button>
+          <button
+            id="fullscreen-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle fullscreen"
+            title="Fullscreen"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="currentColor"
+                d="M2 2h4v2H4v2H2zM10 2h4v4h-2V4h-2zM2 10h2v2h2v2H2zM12 10h2v4h-4v-2h2z"
+              />
+            </svg>
+          </button>
+          <button
+            id="settings-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Pond settings"
+            title="Settings"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="currentColor" d="M2 4h12v1H2zM2 8h12v1H2zM2 12h12v1H2z" />
+              <path
+                fill="currentColor"
+                d="M5 2h2v3H5zM9 6h2v3H9zM4 10h2v3H4z"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <footer class="dock-wrap">
+        <div class="dock">
+          <button
+            id="play-btn"
+            class="play-btn"
+            type="button"
+            aria-label="Play music"
+          >
+            <svg
+              id="icon-play"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              shape-rendering="crispEdges"
+            >
+              <path fill="currentColor" d="M4 3h2v10H4zM6 5h2v6H6zM8 7h2v2H8z" />
+            </svg>
+            <svg
+              id="icon-pause"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              shape-rendering="crispEdges"
+              hidden
+            >
+              <path fill="currentColor" d="M4 3h3v10H4zM9 3h3v10H9z" />
+            </svg>
+          </button>
+
+          <button
+            id="track-btn"
+            class="track-btn"
+            type="button"
+            aria-label="Choose music"
+          >
+            <span class="track-title" id="track-title">pick a song</span>
+            <span class="track-sub" id="track-sub">tap play to wake the pond</span>
+          </button>
+
+          <button
+            id="music-btn"
+            class="music-btn"
+            type="button"
+            aria-label="Open music"
+            title="Music"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="currentColor" d="M10 2h2v9h-2zM8 2h2v2H8zM6 9h4v3H6z" />
+            </svg>
+          </button>
+
+          <span class="dock-progress" aria-hidden="true"
+            ><i id="progress-fill"></i
+          ></span>
+        </div>
+      </footer>
+
+      <dialog id="music-dialog" class="sheet" aria-labelledby="music-title">
+        <div class="sheet-inner">
+          <button class="close" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="currentColor"
+                d="M4 4h2v2H4zM6 6h2v2H6zM8 8h2v2H8zM10 10h2v2h-2zM10 4h2v2h-2zM8 6h2v2H8zM6 8h2v2H6zM4 10h2v2H4z"
+              />
+            </svg>
+          </button>
+
+          <p class="eyebrow">the pond is listening</p>
+          <h1 id="music-title">sodo</h1>
+          <p class="lede">
+            Seven glowing koi drift in the dark. Give them a song, and they gather
+            into circles, spirals and waves.
+          </p>
+
+          <div class="source-list">
+            <button id="demo-btn" class="big-btn primary" type="button">
+              <span class="big-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+                  <path fill="currentColor" d="M4 2h2v12H4zM6 4h2v8H6zM8 6h2v4H8z" />
+                </svg>
+              </span>
+              <span class="big-copy">
+                <strong>Play the demo</strong>
+                <small>a little song made for this pond</small>
+              </span>
+            </button>
+
+            <button id="choose-btn" class="big-btn ghost" type="button">
+              <span class="big-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+                  <path fill="currentColor" d="M10 2h2v9h-2zM8 2h2v2H8zM6 9h4v3H6z" />
+                </svg>
+              </span>
+              <span class="big-copy">
+                <strong>Choose a song</strong>
+                <small>mp3, m4a, ogg or wav from your device</small>
+              </span>
+            </button>
+
+            <button id="device-btn" class="big-btn ghost" type="button">
+              <span class="big-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+                  <path
+                    fill="currentColor"
+                    d="M4 6h2V4h2v8H6V10H4zM9 5h1v6H9zM11 3h1v10h-1z"
+                  />
+                </svg>
+              </span>
+              <span class="big-copy">
+                <strong>Use device sound</strong>
+                <small id="device-hint">choose the video tab · tick “share tab audio”</small>
+              </span>
+            </button>
+          </div>
+
+          <p class="device-note" id="device-note">
+            Watching YouTube? Keep it playing in another tab, pick that tab
+            above, then tick “Share tab audio” at the bottom of the picker — it
+            is easy to miss. Browsers won't let the pond listen on its own.
+          </p>
+
+          <div class="current" id="current-track" hidden>
+            <span class="eyebrow">current</span>
+            <span class="current-name" id="current-name">—</span>
+          </div>
+
+          <div class="row">
+            <label class="toggle">
+              <input type="checkbox" id="loop-toggle" checked />
+              <span class="switch" aria-hidden="true"></span>
+              <span>loop track</span>
+            </label>
+          </div>
+
+          <p class="fineprint">
+            Songs play inside the pond and never leave your device. Device sound
+            uses your browser's share picker (desktop Chrome, Edge or Brave),
+            and nothing is recorded. Phone browsers can't listen to other apps
+            yet — the Android build will.
+          </p>
+        </div>
+      </dialog>
+
+      <dialog id="settings-dialog" class="sheet" aria-labelledby="settings-title">
+        <div class="sheet-inner">
+          <button class="close" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="currentColor"
+                d="M4 4h2v2H4zM6 6h2v2H6zM8 8h2v2H8zM10 10h2v2h-2zM10 4h2v2h-2zM8 6h2v2H8zM6 8h2v2H6zM4 10h2v2H4z"
+              />
+            </svg>
+          </button>
+
+          <p class="eyebrow">pond settings</p>
+          <h2 id="settings-title">how the fish listen</h2>
+
+          <label class="slider-row" for="sensitivity">
+            <span class="slider-label">
+              <span>sensitivity</span>
+              <output id="sensitivity-out" for="sensitivity">1.0×</output>
+            </span>
+            <input
+              type="range"
+              id="sensitivity"
+              min="0.4"
+              max="2.4"
+              step="0.1"
+              value="1"
+            />
+          </label>
+
+          <div class="row">
+            <label class="toggle">
+              <input type="checkbox" id="calm-toggle" />
+              <span class="switch" aria-hidden="true"></span>
+              <span>calm motion</span>
+            </label>
+          </div>
+
+          <div class="row row-stretch">
+            <button id="settings-fullscreen" class="line-btn" type="button">
+              go fullscreen
+            </button>
+          </div>
+
+          <div class="credits">
+            <p>seven fish · one pond</p>
+            <p class="fineprint">made for slow evenings · v0.1</p>
+          </div>
+        </div>
+      </dialog>
+
+      <input
+        type="file"
+        id="file-input"
+        accept="audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac,.opus"
+        hidden
+      />
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="boot" class="boot" aria-hidden="true"><span>sodo</span></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "sodo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.24.0",
+  "description": "A pixel koi pond of seven fish that swim to your music.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "demo": "node scripts/generate-demo.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "assets": "node scripts/generate-demo.mjs && node scripts/generate-icons.mjs",
+    "deploy": "VITE_BASE=/sodo/ pnpm build && node scripts/deploy-pages.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/silkscreen": "^5.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-window": "^7.4.1"
+  }
+}
