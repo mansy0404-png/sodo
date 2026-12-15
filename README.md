@@ -54,16 +54,19 @@ Build for this repository's GitHub Pages path:
 VITE_BASE=/sodo/ pnpm build
 ```
 
+The committed `dist/` is that Pages build, so the repository contains a
+ready-to-serve copy of the app as well as the source.
+
 ## Deploy
 
 ```bash
 pnpm deploy
 ```
 
-That builds with the `/sodo/` base, writes `dist/.nojekyll`, and force-pushes the
-built site to the `gh-pages` branch. GitHub Pages serves that branch at
-https://mansy0404-png.github.io/sodo/. Pushing source changes alone does not
-publish them; run `pnpm deploy` after a change.
+That builds with the `/sodo/` base, writes `dist/.nojekyll`, and force-pushes a
+temporary copy of the build to the `gh-pages` branch. GitHub Pages serves that
+branch at https://mansy0404-png.github.io/sodo/. Pushing source changes alone
+does not publish them; run `pnpm deploy` after a change.
 
 ## Controls
 
